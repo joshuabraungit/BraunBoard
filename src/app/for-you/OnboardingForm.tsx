@@ -1,6 +1,6 @@
 "use client";
 // "What sales job would you actually take?" One question at a time, one form underneath.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { saveOnboarding } from "@/app/actions";
 import { prefillFromResume } from "./resume-action";
 import type { ResumePrefill } from "@/lib/resume-read";
@@ -68,6 +68,14 @@ export function OnboardingForm({ initial, signedIn }: { initial?: OnboardingAnsw
   const [reading, setReading] = useState(false);
   const [resumeError, setResumeError] = useState("");
   const [saw, setSaw] = useState<ResumePrefill["saw"] | null>(null);
+  // A good résumé read goes straight to matches. No review page in between; they filter from there.
+  const [autoSubmit, setAutoSubmit] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!autoSubmit) return;
+    setAutoSubmit(false);
+    formRef.current?.requestSubmit();
+  }, [autoSubmit]);
 
   async function readResumeFile(file: File | undefined) {
     if (!file) return;
@@ -98,6 +106,8 @@ export function OnboardingForm({ initial, signedIn }: { initial?: OnboardingAnsw
       setSaw(s);
       setMode("review");
       setOpen(null);
+      // Roles are the one answer the form can't go without. Without them, they finish it by hand.
+      if (a.roles?.length) setAutoSubmit(true);
     } catch {
       setResumeError("Something went wrong reading that. You can fill it in below.");
     } finally {
@@ -275,7 +285,9 @@ export function OnboardingForm({ initial, signedIn }: { initial?: OnboardingAnsw
                 {saw.industries && <li>Industries: {saw.industries}</li>}
               </ul>
               <p className="mt-3 text-sm text-ink-2">
-                I filled in what I could. Check each answer below and change anything that&apos;s off. Pay and dealbreakers are up to you.
+                {pending
+                  ? "Got it. Pulling your matches…"
+                  : "I filled in what I could. Check each answer below and change anything that's off. Pay and dealbreakers are up to you."}
               </p>
             </>
           ) : (
@@ -316,7 +328,8 @@ export function OnboardingForm({ initial, signedIn }: { initial?: OnboardingAnsw
 
   if (mode === "review") {
     return (
-      <form action={saveOnboarding} onSubmit={() => setPending(true)} className="mx-auto max-w-2xl">
+      <form ref={formRef} action={saveOnboarding} onSubmit={() => setPending(true)} className="mx-auto max-w-2xl">
+        <input type="hidden" name="from" value={saw ? "resume" : ""} />
         <h2 className="text-xl font-bold tracking-tight">{saw ? "Here's your watch" : "Your watch"}</h2>
         <p className="mt-1 text-sm text-ink-2">
           {saw ? "Filled in from your résumé. Change anything that's off." : "Change any answer. Everything else stays as it is."}
@@ -369,7 +382,8 @@ export function OnboardingForm({ initial, signedIn }: { initial?: OnboardingAnsw
   }
 
   return (
-    <form action={saveOnboarding} onSubmit={() => setPending(true)} className="mx-auto max-w-2xl">
+    <form ref={formRef} action={saveOnboarding} onSubmit={() => setPending(true)} className="mx-auto max-w-2xl">
+      <input type="hidden" name="from" value={saw ? "resume" : ""} />
       <p className="text-sm font-medium text-ink-3">
         {step + 1} of {steps.length}
       </p>

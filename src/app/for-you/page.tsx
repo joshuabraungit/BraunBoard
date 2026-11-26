@@ -8,6 +8,12 @@ import { rankForWatch } from "@/lib/matching";
 import { JobGrid } from "@/components/JobCard";
 import { OnboardingForm } from "./OnboardingForm";
 import { INDUSTRIES, isIndustry } from "@/lib/industries";
+import { payCurrencyFor, payRate, paySymbol, WORK_CHOICES } from "@/lib/watch-prefs";
+
+// Quick filters on the matches page, in the watch's own currency (thousands, OTE).
+const OTE_PICKS = { usd: [150, 200, 250, 300], gbp: [80, 100, 125, 150], eur: [100, 130, 160, 200] };
+type Work = keyof typeof WORK_CHOICES;
+const REMOTE_FOR: Record<Work, ("Remote" | "Hybrid" | "Onsite")[]> = { remote: ["Remote"], hybrid: ["Hybrid"], office: ["Onsite"], any: [] };
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { alternates: { canonical: "/for-you" } };
@@ -34,14 +40,39 @@ export default async function ForYou({ searchParams }: { searchParams: Promise<R
   // without changing the watch (alerts still stick to their industries).
   const picked = (watch.prefs.industries ?? []).filter(isIndustry);
   const anyIndustry = picked.length > 0 && sp.industries === "any";
-  const prefs = anyIndustry ? { ...watch.prefs, industries: [] } : watch.prefs;
-  const ranked = rankForWatch(jobs, prefs, state.hiddenJobIds);
+  // Quick filters (?work=, ?ote=) are just for a look. Alerts keep following the saved watch.
+  const answers = watch.answers;
+  const country = answers?.country ?? "US";
+  const cur = payCurrencyFor(country);
+  const sym = paySymbol({ country });
+  const savedWork: Work = answers?.work ?? "any";
+  const work: Work = sp.work && sp.work in WORK_CHOICES ? (sp.work as Work) : savedWork;
+  const savedOte = answers?.min_ote ? String(Math.round(answers.min_ote / 1000)) : "";
+  const oteK = sp.ote !== undefined ? (/^\d+$/.test(sp.ote) ? sp.ote : "") : savedOte;
+  const workOn = sp.work !== undefined && work !== savedWork;
+  const oteOn = sp.ote !== undefined && oteK !== savedOte;
+  let prefs = anyIndustry ? { ...watch.prefs, industries: [] } : watch.prefs;
+  if (workOn) prefs = { ...prefs, remote_types: REMOTE_FOR[work] };
+  if (oteOn) prefs = { ...prefs, min_ote: oteK ? Math.round(Number(oteK) * 1000 * payRate({ country })) : null, min_base: oteK ? prefs.min_base : null };
+  const scored = rankForWatch(jobs, prefs, state.hiddenJobIds);
+  // Scoring alone only nudges a wrong-place or low-pay job down the list. A picked filter hides it.
+  // Jobs that don't say (remote unclear, pay not listed) stay, same as everywhere else on the site.
+  const fails = (id: string, key: string) => scored.matches.get(id)?.checks.some((c) => c.key === key && c.result === "fail");
+  const ranked = { ...scored, jobs: scored.jobs.filter((j) => !(work !== "any" && fails(j.id, "remote")) && !(oteK && fails(j.id, "compensation"))) };
   // Few or no matches with an industry filter on: how many there'd be in any industry.
   const THIN = 5;
   const filtered = picked.length > 0 && !anyIndustry;
-  const wide = filtered && ranked.jobs.length < THIN ? rankForWatch(jobs, { ...watch.prefs, industries: [] }, state.hiddenJobIds).jobs.length : 0;
+  const wide = filtered && ranked.jobs.length < THIN ? rankForWatch(jobs, { ...prefs, industries: [] }, state.hiddenJobIds).jobs.length : 0;
   const industryNames = picked.map((k) => INDUSTRIES[k].label).join(" or ");
-  const base = { ...(sp.watch ? { watch: sp.watch } : {}) };
+  const base: Record<string, string> = {
+    ...(sp.watch ? { watch: sp.watch } : {}),
+    ...(sp.from === "resume" ? { from: "resume" } : {}),
+    ...(workOn ? { work } : {}),
+    ...(oteOn ? { ote: oteK } : {}),
+  };
+  // A filter link: every current filter kept, this one changed.
+  const filterHref = (change: Record<string, string>) => `/for-you?${new URLSearchParams({ ...base, ...(anyIndustry ? { industries: "any" } : {}), ...change })}`;
+  const pill = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm ${on ? "border-ink bg-ink text-white" : "border-line-strong bg-surface hover:border-ink-3"}`;
   const anyHref = `/for-you?${new URLSearchParams({ ...base, industries: "any" })}`;
   const backHref = `/for-you?${new URLSearchParams(base)}`;
   const editHref = `/for-you?edit${watch.id ? `&watch=${watch.id}` : ""}`;
@@ -88,6 +119,56 @@ export default async function ForYou({ searchParams }: { searchParams: Promise<R
             Edit preferences
           </Link>
         </div>
+      </div>
+
+      {sp.from === "resume" && (
+        <div className="mb-6 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3">
+          <p className="text-sm">
+            <span className="font-semibold">Matched from your résumé.</span> Jobs selling to buyers you know are up top.
+          </p>
+        </div>
+      )}
+
+      <div className="mb-6 space-y-2">
+        <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
+          <span className="w-12 shrink-0 text-sm font-semibold">Where</span>
+          {(["any", "remote", "hybrid", "office"] as Work[]).map((w) => (
+            <Link key={w} href={filterHref({ work: w })} scroll={false} className={pill(work === w)}>
+              {WORK_CHOICES[w]}
+            </Link>
+          ))}
+        </div>
+        <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
+          <span className="w-12 shrink-0 text-sm font-semibold">Pay</span>
+          <Link href={filterHref({ ote: "" })} scroll={false} className={pill(!oteK)}>
+            Any
+          </Link>
+          {OTE_PICKS[cur].map((k) => (
+            <Link key={k} href={filterHref({ ote: String(k) })} scroll={false} className={pill(oteK === String(k))}>
+              {sym}
+              {k}K+ OTE
+            </Link>
+          ))}
+        </div>
+        {picked.length > 0 && (
+          <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
+            <span className="w-12 shrink-0 text-sm font-semibold">Field</span>
+            <Link href={`/for-you?${new URLSearchParams(base)}`} scroll={false} className={pill(!anyIndustry)}>
+              {industryNames}
+            </Link>
+            <Link href={`/for-you?${new URLSearchParams({ ...base, industries: "any" })}`} scroll={false} className={pill(anyIndustry)}>
+              Any industry
+            </Link>
+          </div>
+        )}
+        {(workOn || oteOn) && (
+          <p className="text-xs text-ink-3">
+            Filters are just for a look. Your alerts stick to your watch.{" "}
+            <Link href={editHref} className="underline underline-offset-2">
+              Change your watch
+            </Link>
+          </p>
+        )}
       </div>
 
       {!watch.prefs.experience?.length && (

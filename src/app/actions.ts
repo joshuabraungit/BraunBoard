@@ -67,7 +67,7 @@ export async function saveOnboarding(formData: FormData) {
     });
   }
   revalidatePath("/for-you");
-  redirect("/for-you");
+  redirect(formData.get("from") === "resume" ? "/for-you?from=resume" : "/for-you");
 }
 
 // ---------------------------------------------------------------------------
