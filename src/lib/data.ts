@@ -283,7 +283,10 @@ const cachedJob = unstable_cache(fetchJob, ["job-v4"], { revalidate: JOB_CACHE_S
 
 async function fetchJob(slug: string): Promise<JobView | null> {
   const db = publicClient();
-  const { data } = await db.from("visible_jobs").select(`${CARD_COLUMNS}, description_raw, employment_type, last_seen_at, buyer, buyer_quote, industry, industry_quote, buyer_checked_at, role_plain`).eq("slug", slug).maybeSingle();
+  const { data, error } = await db.from("visible_jobs").select(`${CARD_COLUMNS}, description_raw, employment_type, last_seen_at, buyer, buyer_quote, industry, industry_quote, buyer_checked_at, role_plain`).eq("slug", slug).maybeSingle();
+  // A database hiccup is not "this job doesn't exist". Throwing keeps it out of the cache,
+  // so the next visitor gets a fresh try instead of an empty page for 5 minutes.
+  if (error) throw error;
   return (data as unknown as JobView) ?? null;
 }
 

@@ -74,7 +74,14 @@ async function main() {
     problems.push("No live jobs found in the database");
   }
 
-  for (const r of await Promise.all(checks.map(load))) if (r) problems.push(r);
+  // A page that fails gets one more try a minute later, so a passing blip (a deploy, the hourly
+  // job mid-update) doesn't send an alert. Only problems that stick are reported.
+  const firstTry = await Promise.all(checks.map(load));
+  const failed = checks.filter((_, i) => firstTry[i]);
+  if (failed.length) {
+    await new Promise((r) => setTimeout(r, 60_000));
+    for (const r of await Promise.all(failed.map(load))) if (r) problems.push(r);
+  }
 
   // The hourly crawler keeps jobs fresh. If nothing has been seen for 12 hours, it has stopped.
   const { data: seen } = await db.from("jobs").select("last_seen_at").order("last_seen_at", { ascending: false }).limit(1).maybeSingle();
