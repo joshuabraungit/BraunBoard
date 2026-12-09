@@ -203,10 +203,12 @@ async function fetchJobs(
     return Promise.all([q, rq]);
   };
   // These queries take ~50ms. A statement timeout means the database was briefly busy (e.g. the
-  // crawler kicking off), so wait a beat and try once more instead of showing an error page.
+  // crawler kicking off), so wait a beat and try again instead of showing an error page.
+  // Busy spells sometimes last ~10s, so the second retry waits longer.
   let [{ data, error, count }, { count: roles }] = await run();
-  if (error?.code === "57014") {
-    await new Promise((r) => setTimeout(r, 1500));
+  for (const wait of [1500, 4000]) {
+    if (error?.code !== "57014") break;
+    await new Promise((r) => setTimeout(r, wait));
     [{ data, error, count }, { count: roles }] = await run();
   }
   // Asking for a page past the end is not an error, just an empty page.

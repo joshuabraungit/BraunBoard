@@ -34,7 +34,7 @@ export async function matchNewJobs(db: SupabaseClient, jobIds: string[]): Promis
       if (!shouldAlert(m)) continue;
       const prev = best.get(w.user_id);
       if (!prev || (prev.match_score as number) < m.score!) {
-        best.set(w.user_id, { user_id: w.user_id, job_id: j.id, watch_id: w.id, match_score: m.score });
+        best.set(w.user_id, { user_id: w.user_id, job_id: j.id, watch_id: w.id, match_score: m.score, company_watch: false });
       }
     }
     // Company watches always alert on a new sales role from that company.
