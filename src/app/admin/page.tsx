@@ -128,7 +128,9 @@ export default async function AdminDashboard() {
   const askRows = (asks ?? []) as AskRow[];
   const askPeople = (days?: number) =>
     new Set(askRows.filter((r) => !days || Date.now() - new Date(r.created_at).getTime() < days * 86_400_000).map((r) => r.email)).size;
-  const kitRows = (kits ?? []) as { created_at: string; source: string | null }[];
+  const allDl = (kits ?? []) as { created_at: string; source: string | null }[];
+  const kitRows = allDl.filter((r) => !r.source?.startsWith("report-"));
+  const reportDl = allDl.filter((r) => r.source?.startsWith("report-2026-12")).length;
   const kitSince = (days: number) => kitRows.filter((r) => Date.now() - new Date(r.created_at).getTime() < days * 86_400_000).length;
   const pevRows = (pev ?? []) as { created_at: string; event: string }[];
   const pevCount = (event: string, days = 30) => pevRows.filter((r) => r.event === event && Date.now() - new Date(r.created_at).getTime() < days * 86_400_000).length;
@@ -185,6 +187,7 @@ export default async function AdminDashboard() {
 
       <Group title="Interview kit downloads">
         <Tile label="Downloads" value={kitRows.length} sub="Before You Say Yes" />
+        <Tile label="Report downloads" value={reportDl} sub="Job Market Report, Dec 2026" />
         <Tile label="This week" value={kitSince(7)} />
         <Tile label="Last 30 days" value={kitSince(30)} />
         <Tile label="From job pages" value={kitRows.filter((r) => r.source === "job-page").length} sub="People who found it through a job's questions box" />

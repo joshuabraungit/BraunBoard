@@ -78,6 +78,12 @@ export default async function Report() {
   const anyPay = FULL.postings - 368;
   return (
     <article className="mx-auto max-w-3xl">
+      <Link
+        href="/report/december-2026?from=october-report"
+        className="mb-4 block rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm font-semibold text-accent hover:underline"
+      >
+        New: the December report is out. 3,061 postings, and what changed since this one →
+      </Link>
       <p className="text-xs font-bold uppercase tracking-wide text-accent">Braun Board Job Market Report · No. 1 · October 2026</p>
       <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Most sales jobs show a number. Few show the one that matters.</h1>
       <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
