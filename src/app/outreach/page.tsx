@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PicksSignupFromUrl } from "@/components/PicksSignupFromUrl";
 import { PlaybookTabs } from "@/components/PlaybookTabs";
+import { Testimonial } from "@/components/Testimonial";
 import { BeatsLegend, FirstNotes, FollowUps } from "./OutreachEmails";
 
 export const metadata: Metadata = {
@@ -21,6 +22,13 @@ export default async function OutreachPage() {
       <p className="mt-2 text-lg text-ink-2">
         Four first notes and four follow-ups for reaching the person who owns the hire. Plus why each one works, so you can write your own.
       </p>
+
+      <Testimonial
+        className="mt-8"
+        quote="I used a lot of your templates combined with what I was already doing for outreach, and I am now sitting with multiple offers."
+        name="Topher Evans"
+        detail="sales job seeker"
+      />
 
       <section className="mt-10">
         <h2 className="text-xl font-bold tracking-tight">Every note has four beats</h2>

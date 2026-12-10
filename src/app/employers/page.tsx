@@ -8,6 +8,7 @@ import { PHONE_DISPLAY, PHONE_TEL } from "@/lib/contact";
 import { AttainmentBadge, SponsoredCard } from "@/components/SponsoredCard";
 import type { SponsoredJobRow } from "@/lib/sponsor";
 import { RewriteOwl } from "@/components/RewriteOwl";
+import { Testimonial } from "@/components/Testimonial";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/employers" },
@@ -434,6 +435,13 @@ export default function EmployersPage() {
           </ul>
           <p>Embold Research offered five. All five were claimed.</p>
         </div>
+        <Testimonial
+          className="mt-6"
+          quote="I got one of your 'guaranteed screens' that helped me actually get in the mindset of a job search and interviewing."
+          name="Topher Evans"
+          detail="claimed a Fast Track code"
+        />
+        <p className="mt-2 text-[15px] text-ink-3">From a note a seller sent me. Shared with his OK.</p>
       </section>
 
       {/* OTE badge */}
