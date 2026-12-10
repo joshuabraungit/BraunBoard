@@ -14,6 +14,10 @@ on:
         description: "Random sample (for checking accuracy)"
         type: boolean
         default: true
+      file:
+        description: "Save reads to a downloadable file instead of the database"
+        type: boolean
+        default: false
 
 jobs:
   run:
@@ -30,4 +34,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx tsx scripts/report-read.ts ${{ inputs.report }} ${{ inputs.max }} ${{ inputs.sample && '--sample' || '' }}
+      - run: npx tsx scripts/report-read.ts ${{ inputs.report }} ${{ inputs.max }} ${{ inputs.sample && '--sample' || '' }} ${{ inputs.file && '--file' || '' }}
+      - if: inputs.file
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-reads-${{ inputs.report }}
+          path: report-reads.jsonl

@@ -3,6 +3,7 @@
 // Usage: npx tsx scripts/report-read.ts <report id> [max jobs] [--sample]
 import { adminClient } from "../src/lib/supabase/admin";
 import { readPosting } from "../src/lib/report-read";
+import { appendFileSync } from "node:fs";
 import { fail, notice, requireEnv } from "./report";
 
 type Job = { id: string; title_raw: string; company_name: string; company_id: string; description_raw: string; source_provider: string; source_job_id: string };
@@ -32,6 +33,8 @@ async function main() {
   if (!report) throw new Error("Pass a report id, e.g. 2026-10");
   const max = Number(process.argv[3] ?? 5000);
   const sample = process.argv.includes("--sample");
+  // --file: write reads to report-reads.jsonl instead of the database (keeps earlier reports' reads untouched).
+  const toFile = process.argv.includes("--file");
   const db = adminClient();
 
   const jobs: Job[] = [];
@@ -49,7 +52,7 @@ async function main() {
     if ((data ?? []).length < 1000) break;
   }
   const { data: done } = await db.from("report_reads").select("job_id").eq("report", report).limit(10000);
-  const seen = new Set((done ?? []).map((r) => r.job_id as string));
+  const seen = new Set(toFile ? [] : (done ?? []).map((r) => r.job_id as string));
   let todo = jobs.filter((j) => !seen.has(j.id));
   if (sample) todo = todo.sort(() => Math.random() - 0.5);
   todo = todo.slice(0, max);
@@ -73,8 +76,12 @@ async function main() {
           const r = await readPosting(j.title_raw, j.company_name, j.description_raw);
           tin += r.tokensIn; tout += r.tokensOut; n++;
           const board_pay = j.source_provider === "ashby" ? boards.get(j.company_id)?.get(j.source_job_id) ?? null : null;
-          const { error } = await db.from("report_reads").upsert({ job_id: j.id, report, read: r.read, board_pay, tokens_in: r.tokensIn, tokens_out: r.tokensOut });
-          if (error) throw error;
+          const row = { job_id: j.id, report, company_id: j.company_id, company_name: j.company_name, title: j.title_raw, read: r.read, board_pay, tokens_in: r.tokensIn, tokens_out: r.tokensOut };
+          if (toFile) appendFileSync("report-reads.jsonl", JSON.stringify(row) + "\n");
+          else {
+            const { error } = await db.from("report_reads").upsert({ job_id: j.id, report, read: r.read, board_pay, tokens_in: r.tokensIn, tokens_out: r.tokensOut });
+            if (error) throw error;
+          }
         } catch (e) {
           errors++;
           if (errors <= 5) notice(`Error on ${j.company_name} · ${j.title_raw}: ${(e as Error).message.slice(0, 200)}`);
