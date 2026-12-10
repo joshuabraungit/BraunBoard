@@ -1,0 +1,35 @@
+name: Report export
+
+# Copies a Report read file to the report-data branch so it can be pulled with git.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Report read run id"
+        required: true
+      report:
+        description: "Report id"
+        default: "2026-12"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: report-reads-${{ inputs.report }}
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: out
+      - run: |
+          cd out
+          git init -q -b report-data
+          git config user.name "Braun Board"
+          git config user.email "josh@joshbraun.com"
+          mv report-reads.jsonl "report-reads-${{ inputs.report }}.jsonl"
+          git add -A && git commit -q -m "Report reads ${{ inputs.report }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" report-data
