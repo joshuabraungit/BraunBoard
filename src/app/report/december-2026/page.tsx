@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/report/december-2026" },
   title: "Job Market Report, December 2026 · Braun Board",
   description:
-    "I read 3,061 live sales job postings from 738 companies. 60% showed a pay number. 16 gave a dollar quota. Not one said how many reps hit quota.",
+    "Braun Board read 3,061 live sales job postings from 738 companies. 60% showed a pay number. 16 gave a dollar quota. Not one said how many reps hit quota.",
 };
 
 const INSIDE = [
@@ -32,7 +32,7 @@ export default async function DecemberReport({ searchParams }: { searchParams: P
     <article className="mx-auto max-w-2xl">
       <p className="text-xs font-bold uppercase tracking-wide text-accent">Braun Board Job Market Report · No. 2 · December 2026</p>
       <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
-        I read 3,061 sales jobs. <span className="text-accent">Not one said how many reps hit quota.</span>
+        3,061 sales jobs. <span className="text-accent">Not one said how many reps hit quota.</span>
       </h1>
       <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
         Every live SDR, AE and account manager posting on Braun Board, from 738 companies in the US, Canada, the UK and Germany. What they told
