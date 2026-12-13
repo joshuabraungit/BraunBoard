@@ -1,7 +1,6 @@
 // Sends the December report PDF to people who gave an email, and counts the download.
 // No email yet? Back to the form. Counting never blocks the download.
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { gatedFile } from "@/lib/gated-file";
 import { NextResponse, type NextRequest } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
@@ -30,7 +29,8 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const pdf = await readFile(path.join(process.cwd(), "private", REPORT_PDF));
+  const pdf = await gatedFile(REPORT_PDF);
+  if (!pdf) return new NextResponse("The report didn't load. Give it a minute and try again.", { status: 503, headers: { "cache-control": "no-store" } });
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
       "content-type": "application/pdf",

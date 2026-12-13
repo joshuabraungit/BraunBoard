@@ -6,8 +6,8 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA ?? "dev" },
   // Résumé uploads on /for-you. Vercel caps a request at about 4.5MB.
   experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
-  // The kit PDF is gated, so it lives outside public/ and ships with the download route.
-  outputFileTracingIncludes: { "/kit/download": ["./private/before-you-say-yes.pdf"], "/report/december-2026/download": ["./private/braun-board-job-market-report-december-2026.pdf"], "/copy/[id]/pdf": ["./private/fonts/*.ttf"] },
+  // Gated PDFs live in private Supabase Storage (see lib/gated-file.ts). Fonts still ship with the PDF route.
+  outputFileTracingIncludes: { "/copy/[id]/pdf": ["./private/fonts/*.ttf"] },
   // Same browser-security headers on every response (pages, static files, API). See security-headers.ts.
   async headers() {
     return [
