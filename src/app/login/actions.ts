@@ -5,19 +5,9 @@ import { adminClient } from "@/lib/supabase/admin";
 import { serverClient } from "@/lib/supabase/server";
 import { isEmail } from "@/lib/picks-subscribe";
 import { botReason, overLimit } from "@/lib/signin-guard";
+import { isTor } from "@/lib/tor";
 
 export type SendLinkResult = "sent" | "blocked" | "error";
-
-/** Is this a Tor exit? List is cached for an hour. If it can't be fetched, assume not. */
-async function isTor(ip: string): Promise<boolean> {
-  if (!ip) return false;
-  try {
-    const r = await fetch("https://check.torproject.org/torbulkexitlist", { next: { revalidate: 3600 }, signal: AbortSignal.timeout(2000) });
-    return r.ok && (await r.text()).split("\n").some((l) => l.trim() === ip);
-  } catch {
-    return false;
-  }
-}
 
 export async function sendSigninLink(input: { email: string; callback: string; trap: string; elapsedMs: number }): Promise<SendLinkResult> {
   const email = String(input?.email ?? "").trim().toLowerCase();
