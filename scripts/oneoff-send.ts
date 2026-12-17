@@ -134,6 +134,21 @@ async function main() {
     const n = norm(e);
     if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n) && !skip.has(n) && !off.has(n)) all.add(n);
   }
+  // An account nobody confirmed is often a stranger's address a bot typed in. Don't email those,
+  // unless they signed up for Braun's Picks themselves.
+  const picks = new Set(subs.map((s) => norm(s.email)));
+  let unconfirmed = 0;
+  for (let page = 1; ; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) fail(error);
+    const users = data?.users ?? [];
+    for (const u of users) {
+      const n = norm(u.email ?? null);
+      if (!u.email_confirmed_at && !picks.has(n) && all.delete(n)) unconfirmed++;
+    }
+    if (users.length < 1000) break;
+  }
+  notice(`${CAMPAIGN}: ${unconfirmed} unconfirmed accounts left out.`);
   const list = [...all];
   notice(`${CAMPAIGN}: ${list.length} to send (${skip.size} skipped as opted out or already sent, ${off.size} with alerts off).`);
 

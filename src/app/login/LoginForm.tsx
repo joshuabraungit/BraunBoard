@@ -1,17 +1,26 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { browserClient } from "@/lib/supabase/browser";
+import { sendSigninLink } from "./actions";
 
 export function LoginForm({ next }: { next: string }) {
   const [email, setEmail] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "blocked" | "error">("idle");
+  const [trap, setTrap] = useState("");
+  const openedAt = useRef(0);
+  useEffect(() => {
+    openedAt.current = performance.now();
+  }, []);
   const callback = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
   async function sendLink(e: React.FormEvent) {
     e.preventDefault();
     setState("sending");
-    const { error } = await browserClient().auth.signInWithOtp({ email, options: { emailRedirectTo: callback() } });
-    setState(error ? "error" : "sent");
+    try {
+      setState(await sendSigninLink({ email, callback: callback(), trap, elapsedMs: Math.round(performance.now() - openedAt.current) }));
+    } catch {
+      setState("error");
+    }
   }
 
   async function google() {
@@ -50,9 +59,19 @@ export function LoginForm({ next }: { next: string }) {
           placeholder="you@company.com"
           className="w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm"
         />
+        {/* People never see this box. Bots fill it in. */}
+        <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+          <label htmlFor="login-ref-code">Leave this empty</label>
+          <input id="login-ref-code" name="ref_code" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} />
+        </div>
         <button disabled={state === "sending"} className="w-full rounded-lg bg-ink py-2.5 text-sm font-semibold text-white disabled:opacity-60">
           {state === "sending" ? "Sending…" : "Email me a sign-in link"}
         </button>
+        {state === "blocked" && (
+          <p role="alert" className="text-sm text-fresh">
+            My bot filter stopped that one. If you&apos;re a human, use the Google button above or call or text me at 954-695-0844.
+          </p>
+        )}
         {state === "error" && <p className="text-sm text-fresh">Couldn&apos;t send the link. Double-check the address.</p>}
       </form>
     </div>
